@@ -16,10 +16,35 @@ module Pipeline_Ex(
 );
 
     /* TODO(Lab5-2): 计算 PC+4、PC+imm，选择 ALU B 输入，并实例化 ALU。 */
-    assign PC4_out    = 32'b0;
-    assign PC_imm_out = 32'b0;
-    assign ALU_out    = 32'b0;
-    assign zero_out   = 1'b0;
-    assign Rs2_out    = Rs2_in;
+    wire [31:0] alu_b;
+
+    add_32 u_pc4 (
+        .a (PC_in),
+        .b (32'd4),
+        .c (PC4_out)
+    );
+
+    add_32 u_pcimm (
+        .a (PC_in),
+        .b (Imm_in),
+        .c (PC_imm_out)
+    );
+
+    MUX2T1_32 u_alusrc (
+        .I0 (Rs2_in),
+        .I1 (Imm_in),
+        .s  (ALUSrc_B_in),
+        .o  (alu_b)
+    );
+
+    ALU u_alu (
+        .A             (Rs1_in),
+        .B             (alu_b),
+        .ALU_operation (ALU_Control_in),
+        .res           (ALU_out),
+        .zero          (zero_out)
+    );
+
+    assign Rs2_out = Rs2_in;
 
 endmodule

@@ -59,7 +59,23 @@ module Ex_reg_Mem(
             MemRW_out    <= 1'b0;
             MemtoReg_out <= `MEM_ALU;
         end
-        // TODO
+        else if (en) begin
+            PC_out       <= PC_in;
+            inst_out     <= inst_in;
+            PC4_out      <= PC4_in;
+            PC_imm_out   <= PC_imm_in;
+            ALU_out      <= ALU_in;
+            Rs2_out      <= Rs2_in;
+            Imm_out      <= Imm_in;
+            Rd_addr_out  <= Rd_addr_in;
+            zero_out     <= zero_in;
+            Jump_out     <= Jump_in;
+            Branch_out   <= Branch_in;
+            BranchN_out  <= BranchN_in;
+            RegWrite_out <= RegWrite_in;
+            MemRW_out    <= MemRW_in;
+            MemtoReg_out <= MemtoReg_in;
+        end
     end
 
 endmodule

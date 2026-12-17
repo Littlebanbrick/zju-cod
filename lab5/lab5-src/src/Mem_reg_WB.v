@@ -40,7 +40,17 @@ module Mem_reg_WB(
             MemtoReg_out  <= `MEM_ALU;
             RegWrite_out  <= 1'b0;
         end
-        // TODO
+        else if (en) begin
+            PC_out        <= PC_in;
+            inst_out      <= inst_in;
+            PC4_out       <= PC4_in;
+            ALU_out       <= ALU_in;
+            DMem_data_out <= DMem_data_in;
+            Imm_out       <= Imm_in;
+            Rd_addr_out   <= Rd_addr_in;
+            MemtoReg_out  <= MemtoReg_in;
+            RegWrite_out  <= RegWrite_in;
+        end
     end
 
 endmodule
