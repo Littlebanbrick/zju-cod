@@ -57,7 +57,22 @@ module ID_reg_Ex(
             MemtoReg_out    <= `MEM_ALU;
             ALU_Control_out <= `ALU_ADD;
         end
-        // TODO
+        else if (en) begin
+            PC_out          <= PC_in;
+            inst_out        <= inst_in;
+            Rd_addr_out     <= Rd_addr_in;
+            Rs1_out         <= Rs1_in;
+            Rs2_out         <= Rs2_in;
+            Imm_out         <= Imm_in;
+            ALUSrc_B_out    <= ALUSrc_B_in;
+            Jump_out        <= Jump_in;
+            Branch_out      <= Branch_in;
+            BranchN_out     <= BranchN_in;
+            RegWrite_out    <= RegWrite_in;
+            MemRW_out       <= MemRW_in;
+            MemtoReg_out    <= MemtoReg_in;
+            ALU_Control_out <= ALU_Control_in;
+        end
     end
 
 endmodule

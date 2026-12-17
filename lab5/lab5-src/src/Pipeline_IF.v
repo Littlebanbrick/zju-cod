@@ -14,7 +14,8 @@ module Pipeline_IF(
     always @(posedge clk or posedge rst) begin
         if (rst)
             PC_out <= 32'b0;
-        // TODO
+        else if (en)
+            PC_out <= PCSrc ? PC_in : PC_out + 32'd4;
     end
 
 endmodule

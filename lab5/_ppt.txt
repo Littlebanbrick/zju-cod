@@ -1,0 +1,389 @@
+===== PAGE 1 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+Lab 5: 五级流水线 RV32I CPU
+2026-12-07
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 1 / 33
+===== PAGE 2 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+目录
+实验概览
+Lab 5.1：IF/ID 与流水线寄存器
+Lab 5.2：EX/MEM/WB
+Lab 5.3：冒险与 stall
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 2 / 33
+===== PAGE 3 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+实验概览
+– 实验目标：把 Lab 4 的单周期 RV32I CPU 改造成五级流水线
+– 起止时间：2026.12.07 — TBD
+– 验收内容：Lab5.1 结构检查、Lab5.2 仿真、Lab5.3 冒险与 stall
+– 提交内容：实验报告与源代码
+注意
+– 指令集与 Lab 4-3 相同，共 26 条 RV32I 指令
+– 不要求 forwarding，数据冒险用 stall + NOP 解决
+– 不要求 Lab 4-4 的异常/中断
+– VGA 直接复用 Lab 4，不要求显示流水线各级状态
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 3 / 33
+===== PAGE 4 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+从 Lab 4 到 Lab 5
+Lab 4：单周期
+– 一条指令在一个周期内完成
+– IF/ID/EX/MEM/WB 只是组合逻辑分段
+– 数据冒险天然不存在
+– 分支在同一个周期内解析
+Lab 5：五级流水线
+– 五条指令同时在不同阶段执行
+– 阶段之间增加四个流水线寄存器
+– 数据冒险用 stall 插入气泡
+– 分支在 MEM 解析，需要冲刷错误路
+径
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 4 / 33
+===== PAGE 5 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+本实验要完成什么
+阶段 目标 主要文件
+Lab5.1 IF/ID 与流水线寄存器 Pipeline_IF.v, IF_reg_ID.v, ID_reg_Ex.v
+Lab5.2 EX/MEM/WB 与 CPU 集成
+Pipeline_Ex.v, Ex_reg_Mem.v, 
+Pipeline_Mem.v, Mem_reg_WB.v, 
+Pipeline_CPU.v
+Lab5.3 冒险检测与 stall Stall.v, Pipeline_CPU.v
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 5 / 33
+===== PAGE 6 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+代码结构
+lab5/
+├── src/
+│   ├── defines.vh
+│   ├── ALU.v / Regs.v / ImmGen.v / SCPU_ctrl.v
+│   ├── Pipeline_IF.v / IF_reg_ID.v / Pipeline_ID.v / ID_reg_Ex.v
+│   ├── Pipeline_Ex.v / Ex_reg_Mem.v
+│   ├── Pipeline_Mem.v / Mem_reg_WB.v / Pipeline_WB.v
+│   ├── Stall.v / Pipeline_CPU.v / SCPU_Pipe.v
+│   └── ROM_D.v / RAM_B.v / socTest.v
+├── program/*.mem
+├── appendix/asm/*.S
+├── sim/
+└── constraints/A7.xdc
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 6 / 33
+===== PAGE 7 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+五级流水线数据通路
+图 1 五级流水线数据通路
+四个流水线寄存器：
+– IF_reg_ID：PC、inst
+– ID_reg_Ex：rs1、rs2、
+imm、rd、控制
+– Ex_reg_Mem：ALU、
+PC+4、PC+imm、rs2、
+zero、控制
+– Mem_reg_WB：ALU、
+RAM 数据、PC+4、
+imm、rd、控制
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 7 / 33
+===== PAGE 8 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+五级流水线各级职责
+阶段 主要工作
+IF PC 更新，从 I-Mem 取指
+ID Regs 读、ImmGen、SCPU_ctrl 译码
+EX ALU 运算、PC+4、PC+imm
+MEM D-Mem 读写、分支条件、下一 PC 选择
+WB MemtoReg 选择并写回 Regs
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 8 / 33
+===== PAGE 9 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+四个流水线寄存器
+// IF/ID
+PC_out, inst_out
+// ID/EX
+PC, inst, Rd_addr, Rs1_data, Rs2_data, Imm,
+ALUSrc_B, Jump, Branch, BranchN,
+RegWrite, MemRW, MemtoReg, ALU_Control
+// EX/MEM
+PC, inst, PC4, PC_imm, ALU_out, Rs2_data, Imm,
+Rd_addr, zero, Jump, Branch, BranchN,
+RegWrite, MemRW, MemtoReg
+// MEM/WB
+PC, inst, PC4, ALU_out, DMem_data, Imm,
+Rd_addr, MemtoReg, RegWrite
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 9 / 33
+===== PAGE 10 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+目录
+实验概览
+Lab 5.1：IF/ID 与流水线寄存器
+Lab 5.2：EX/MEM/WB
+Lab 5.3：冒险与 stall
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 10 / 33
+===== PAGE 11 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+IF 阶段
+PC_next = PCSrc ? PC_target : PC + 4;
+– PC 寄存器在 posedge clk 更新
+– stall=1 时 PC 保持
+– 控制冒险时 redirect=1，PC 直接跳到正确目标
+– I-Mem 使用组合读：assign spo = rom[PC[11:2]];
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 11 / 33
+===== PAGE 12 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+IF/ID 流水线寄存器
+输入 行为
+rst=1 PC=0，指令=NOP
+flush=1 写入 NOP，丢弃错误路径
+en=0 保持当前 PC 和指令
+其他 锁存 PC_in 和 inst_in
+`define NOP_INST 32'h00000013  // addi x0, x0, 0
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 12 / 33
+===== PAGE 13 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+ID 阶段
+组合逻辑
+– Regs 两个读端口
+– ImmGen 生成 I/S/B/J/U
+– SCPU_ctrl 产生控制信号
+– 计算 Rd_addr = inst[11:7]
+需要送入 ID/EX
+– PC、inst
+– Rs1_data、Rs2_data、Imm
+– Rd_addr
+– ALUSrc_B、Jump、Branch、BranchN
+– RegWrite、MemRW、MemtoReg、
+ALU_Control
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 13 / 33
+===== PAGE 14 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+控制器新增 Rs1_used / Rs2_used
+output reg Rs1_used;
+output reg Rs2_used;
+指令类型 Rs1_used Rs2_used
+R 型 1 1
+lw / jalr / I 型 ALU 1 0
+sw 1 1
+beq / bne 1 1
+jal / lui 0 0
+为什么？
+不能只看寄存器编号是否非零。例如 lui x5, imm 的 rs1 字段可能非零，但该指令
+根本不读 x?。
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 14 / 33
+===== PAGE 15 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+控制器新增 Rs1_used / Rs2_used
+控制信号位宽以 RTL 为准
+ImmSel 3 位、ALU_Control 4 位、Jump 2 位、MemtoReg 2 位。 原 PPT 表格文字里有
+简化标注，和配套 RTL 不完全一致。
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 15 / 33
+===== PAGE 16 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+ID/EX 流水线寄存器
+– rst 或 flush：写入 NOP 气泡
+– en=0：保持
+– 否则锁存 ID 级数据和所有控制信号
+– 数据冒险时由 stall 把 ID/EX 清成 NOP
+– 控制冒险时由 redirect 把 ID/EX 清成 NOP
+关键
+控制信号必须逐级暂存。不要在每个阶段重新拿 inst 译码，否则流水线寄存器的
+意义就没了。
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 16 / 33
+===== PAGE 17 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+目录
+实验概览
+Lab 5.1：IF/ID 与流水线寄存器
+Lab 5.2：EX/MEM/WB
+Lab 5.3：冒险与 stall
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 17 / 33
+===== PAGE 18 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+EX 阶段
+PC4     = PC + 4;
+PC_imm  = PC + Imm;
+ALU_B   = ALUSrc_B ? Imm : Rs2;
+ALU_out = ALU(Rs1, ALU_B, ALU_Control);
+– jal 写回 PC+4
+– jalr 的目标是 {ALU_out[31:1], 1'b0}
+– sw 的写数据 Rs2 要一路传到 MEM
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 18 / 33
+===== PAGE 19 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+MEM 阶段
+branch_taken = (Branch  &  zero) |
+               (BranchN & ~zero);
+pc_taken = branch_taken | (Jump != JUMP_NONE);
+PC_target = Jump[1] ? {ALU_out[31:1], 1'b0} : PC_imm;
+– lw：D-Mem 组合读出，在 posedge 进入 Mem_reg_WB
+– sw：MemRW 从 ID 一路暂存到 MEM
+– D-Mem 写：RAM_B 实例化 .clka(~clk)
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 19 / 33
+===== PAGE 20 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+WB 阶段
+Data_out =
+    MemtoReg == MEM_RAM ? DMem_data :
+    MemtoReg == MEM_PC4 ? PC4 :
+    MemtoReg == MEM_IMM ? Imm :
+                          ALU_out;
+Regs 写端口：
+always @(negedge clk or posedge rst)
+    if (RegWrite && Wt_addr != 0)
+        register[Wt_addr] <= Wt_data;
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 20 / 33
+===== PAGE 21 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+为什么 Regs 要下降沿写
+纯 stall 方案
+– 生产者进入 WB
+– 消费者仍停在 ID
+– 两者需要在同一周期完成“写”和“读”
+Double Bump
+– 上升沿：流水线寄存器推进
+– 下降沿：WB 写 Regs
+– ID 组合读立即看到新值
+– 不需要 forwarding
+不要随手改回上升沿
+改回上升沿写会让 ID 采到旧值，除非同时实现 forwarding。
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 21 / 33
+===== PAGE 22 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+控制冒险：分支在 MEM 解析
+MEM:  branch
+EX:   错误路径指令 1
+ID:   错误路径指令 2
+IF:   错误路径指令 3
+需要同时：
+– PC 写入正确目标
+– flush IF_reg_ID
+– flush ID_reg_Ex
+– flush Ex_reg_Mem，防止错误路径指令产生读写副作用
+只 flush 前两级不够
+EX 中的错误路径指令已经过了 ID/EX，如果不 flush EX/MEM，它下一周期会进入 
+MEM，可能写 RAM 或写寄存器。
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 22 / 33
+===== PAGE 23 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+控制冒险代码
+redirect = Branch_MEM | BranchN_MEM |
+           (Jump_MEM != JUMP_NONE);
+PC_redirect = pc_taken_MEM ? PC_target_MEM : PC4_MEM;
+– 分支跳转：目标为 PC+imm
+– 分支不跳转：目标为 PC+4
+– jal：目标为 PC+imm
+– jalr：目标为 {ALU_out[31:1], 1'b0}
+不跳转分支为什么也 redirect 到 PC+4 并 flush
+本实验采用统一策略：只要 MEM 中是分支/跳转，就 redirect 并 flush。 not-taken 
+时顺序指令本来正确，但统一从 PC+4 重新取指，可以让 PC 更新和冲刷只有一条
+控制路径； 代价是 not-taken 分支也会损失 3 个取指槽。
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 23 / 33
+===== PAGE 24 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+目录
+实验概览
+Lab 5.1：IF/ID 与流水线寄存器
+Lab 5.2：EX/MEM/WB
+Lab 5.3：冒险与 stall
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 24 / 33
+===== PAGE 25 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+数据冒险
+本实验不做 forwarding。ID 级消费者与 EX/MEM 级生产者冲突时暂停：
+hazard_EX = RegWrite_EX && Rd_EX != 0 &&
+    ((Rs1_used && Rs1_ID == Rd_EX) ||
+     (Rs2_used && Rs2_ID == Rd_EX));
+hazard_MEM = RegWrite_MEM && Rd_MEM != 0 &&
+    ((Rs1_used && Rs1_ID == Rd_MEM) ||
+     (Rs2_used && Rs2_ID == Rd_MEM));
+stall = hazard_EX | hazard_MEM;
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 25 / 33
+===== PAGE 26 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+stall 时做什么
+部件 动作
+PC 保持
+IF_reg_ID 保持
+ID_reg_Ex 写入 NOP 气泡
+Ex_reg_Mem / Mem_reg_WB 继续流动
+– 生产者从 EX -> MEM -> WB
+– WB 下降沿写回
+– 消费者还在 ID，下一周期从 Regs 读到新值
+– 然后才进入 EX
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 26 / 33
+===== PAGE 27 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+stall 时序直觉
+t0:  EX=producer, ID=consumer   -> stall
+t1:  MEM=producer, ID=consumer  -> stall
+t2:  WB=producer, ID=consumer   -> 下降沿写回
+t3:  EX=consumer（读到新值）
+lw 后直接使用结果时，消费者需要等待 load 数据经过 MEM/WB，stall 周期数会更
+多。
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 27 / 33
+===== PAGE 28 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+控制冒险与数据冒险同时发生
+优先级
+redirect 优先于 stall。
+– PC 写入跳转目标
+– IF_reg_ID、ID_reg_Ex、Ex_reg_Mem 全部 flush
+– 下一周期从正确 PC 重新取指
+– 不要因为发生 stall 而把跳转目标丢掉
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 28 / 33
+===== PAGE 29 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+三个测试程序
+程序 用途
+noHazard.mem 基本无依赖，验证完整数据通路
+Hazard_NOP.mem 人工插入 NOP，验证基本流水线时序
+Hazard_Stall.mem 无人工 NOP，必须依赖硬件 stall
+ISA.mem 补充覆盖 lui、移位、slti/sltiu、jalr
+./sim/check_lab5.sh
+通过输出：
+PASS Lab5 checkpoint: returned to pc=0
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 29 / 33
+===== PAGE 30 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+Hazard 测试预期结果
+寄存器 预期值
+x5 0x8000_0000
+x6 0x8000_0001
+x8 0x0000_0001
+x9 0xFFFF_FFFE
+x10 0x8000_0001
+x11 0x4000_0000
+x12 0x0000_0001
+x13 0x8000_0000
+x14 0x0000_0001
+x15 0x0000_0001
+x16 0x0000_0666
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 30 / 33
+===== PAGE 31 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+上板与 VGA
+– SCPU_Pipe 保持 Lab 4 SCPU 外部接口
+– CSSTE_lab5.v 外部引脚与 CSSTE_lab4 相同
+– VGA 直接复用 VGA_lab4.v，不要求改显示逻辑
+– RAM_B 板级实例化 .clka(~Clk_CPU)
+Lab 2 黑箱 Bug
+– 不要重新引入 .edf RAM_B 黑箱
+– U4_data_ram_we 的位宽/连接要检查
+– 继续使用 RTL ROM_D / RAM_B 和 .mem
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 31 / 33
+===== PAGE 32 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+Lab 5 验收检查点
+阶段 检查
+Lab5.1 IF/ID、ID/EX 模块与流水线寄存器结构
+Lab5.2 noHazard、Hazard_NOP 仿真通过
+Lab5.3 Hazard_Stall 仿真通过
+上板 VGA 显示与 Lab 4 一致的寄存器/PC 调试信息
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 32 / 33
+===== PAGE 33 =====
+实验概览 Lab 5.1：IF/ID 与流水线寄存器 Lab 5.2：EX/MEM/WB Lab 5.3：冒险与 stall
+提交清单
+– [ ] Pipeline_IF.v、IF_reg_ID.v、Pipeline_ID.v、ID_reg_Ex.v
+– [ ] Pipeline_Ex.v、Ex_reg_Mem.v、Pipeline_Mem.v、Mem_reg_WB.v、Pipeline_WB.v
+– [ ] Stall.v、Pipeline_CPU.v、SCPU_Pipe.v
+– [ ] 三个测试程序的仿真波形/截图
+– [ ] 上板或 VGA 截图
+– [ ] 实验报告 PDF
+2026-12-07 Lab 5: 五级流水线 RV32I CPU 33 / 33

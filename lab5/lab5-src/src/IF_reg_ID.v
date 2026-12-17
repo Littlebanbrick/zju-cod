@@ -19,7 +19,15 @@ module IF_reg_ID(
             PC_out   <= 32'b0;
             inst_out <= `NOP_INST;
         end
-        // TODO
+        else if (flush) begin
+            PC_out   <= 32'b0;
+            inst_out <= `NOP_INST;
+        end
+        else if (en) begin
+            PC_out   <= PC_in;
+            inst_out <= inst_in;
+        end
+        // else do nothing
     end
 
 endmodule
